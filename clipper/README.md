@@ -22,7 +22,7 @@ node src/main.ts --match <world rugby match id> [--source <url|synthetic>]
   `before`.
 - `--latency <secs>`: how far the stream runs behind real life. Calibrate once per source:
   compare the broadcast's on-screen clock with the match clock in the app.
-- `--buffer 600`: seconds of stream kept on disk.
+- `--buffer 1800`: seconds of stream kept on disk. Must cover how late incidents can be listed.
 - `--api https://rugby.stupidtech.net`, `--port 8787`, `--poll 5`, `--exit-after <secs>`.
 
 Then, for the match page, put `VITE_CLIPPER_URL=http://localhost:8787` in
@@ -38,20 +38,34 @@ Endpoints: `/` (a bare clip viewer), `/status` (recorder and buffer state, disk 
   stream time is mapped to wall-clock time with one anchor per ffmpeg run. ffmpeg is
   restarted when it exits (stream not up yet, dropped connection); the gap has no
   segments. Segments older than `--buffer` are deleted.
-- **Incidents** (`src/incidents.ts`): polls `/api/matches/:id/summary` and stamps each new
-  incident with the time it was first seen. Incidents on the first poll are skipped
-  (before recording). Keyed `kind:team:secs`, as the match page does.
+- **Incidents** (`src/incidents.ts`): polls `/api/matches/:id/summary`. Incidents on the
+  first poll are skipped (before recording). Keyed `kind:team:secs`, as the match page
+  does. Scoring incidents are timed by the score change they account for, not by when
+  they're listed: World Rugby's incident list can trail the score by minutes (a
+  Premiership try was listed 13 minutes after the score had it). Scores already on the
+  board at start are claimed first, so a late-listed old score gets no clip rather than a
+  clip of the wrong moment. Scores sharing one change (try and conversion in one poll)
+  are spread back by their match-clock gap. Cards are timed by their listing. Tests:
+  `npm test`.
 - **Clipper** (`src/clipper.ts`): waits until the recording reaches `firstSeen + after +
   latency`, then concatenates the overlapping segments and cuts the window with stream
   copy into an MP4 (`+faststart`). Clips start on the keyframe at or before the window
   (up to one keyframe interval early). Clips are listed in `data/clips/<match>/clips.json`.
 
-## Measured (synthetic 720p 2.5 Mb/s HLS source, 4s HLS segments)
+## Measured (5 Dec 2026, synthetic 720p 2.5 Mb/s HLS source, 4s HLS segments)
 
-- Clip ready 8–11s after the incident was first seen with `--after 6`: the `after`
-  window plus 2–5s for the segment holding its end to close. With the defaults (`--after 15`)
-  expect ~17–20s plus the source's latency.
-- Cutting a clip: 150–190 ms.
-- Disk: ~19 MB per minute at 2.5 Mb/s (a 10-minute buffer is ~190 MB per match).
-- Timing: the synthetic stream ran ~4–5s behind real time (its HLS latency); `--latency 5`
-  lines clips up to the second.
+Replay of England v New Zealand (13 incidents), then live URC and Premiership matches
+(four at once) with incidents from the production API:
+
+- Clip ready 7.5–11s after the incident with `--after 6`, ~19s with `--after 10`: the
+  `after` window plus 2–9s for the segment holding its end to close. Add the source's
+  latency for a real stream.
+- Cutting a clip: 150–360 ms.
+- Recorder: ~0% CPU and ~4 MB RAM per match (stream copy). The synthetic source's
+  encoder is what costs CPU (~65% of one core per match); a real source doesn't need it.
+- Disk: ~19 MB per minute at 2.5 Mb/s (the default 30-minute buffer is ~570 MB per match).
+- Timing: the synthetic stream runs ~4–5s behind real time (its HLS latency). With
+  `--latency 5` a live clip meant to cover 17:32:31–17:33:11 showed 17:32:34–17:33:13.
+- What the timing can't fix: the score itself reaches the API 10–30s after the try is
+  grounded, and the clock gap used for try + conversion pairs is match clock, not real
+  time. `--before` has to absorb both.
