@@ -206,6 +206,29 @@ table.incidents td.team {
   width: 45%;
 }
 
+/* Clips from the local clipper prototype (VITE_CLIPPER_URL). */
+table.incidents td.status {
+  white-space: nowrap;
+}
+
+.clip-button {
+  margin-left: 0.3em;
+  padding: 0 0.4em;
+  font-size: 0.75em;
+  cursor: pointer;
+}
+
+table.incidents tr.clip-row td {
+  padding: 0.25rem 0 0.75rem;
+}
+
+table.incidents tr.clip-row video {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  background: #000;
+}
+
 table.stats {
   font-variant-numeric: tabular-nums;
 }

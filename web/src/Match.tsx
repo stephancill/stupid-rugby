@@ -143,6 +143,70 @@ function streamUrl({ match, link }: { match: Match; link: number }) {
   return `https://embedsports.me/rugby/${slug(match.home.name)}-vs-${slug(match.away.name)}-stream-${link}`;
 }
 
+// Prototype: a local clipper service (clipper/ at the repo root) records a match's stream
+// and cuts a clip around each incident as it's seen. Only used when VITE_CLIPPER_URL is
+// set (e.g. in web/.env.local), so the deployed app is unaffected.
+const CLIPPER_URL: string | undefined = import.meta.env.VITE_CLIPPER_URL;
+
+type Clip = {
+  key: string;
+  status: "waiting" | "cutting" | "ready" | "failed";
+  url: string | null;
+  partial: boolean;
+  readyAfterSecs: number | null;
+};
+
+const clipKey = ({ incident }: { incident: Incident }) =>
+  `${incident.kind}:${incident.team}:${incident.secs}`;
+
+function useClips({ matchId }: { matchId: string }) {
+  const clips = useQuery({
+    queryKey: ["clips", matchId],
+    queryFn: async (): Promise<Clip[]> => {
+      const res = await fetch(`${CLIPPER_URL}/matches/${matchId}/clips`);
+      if (!res.ok) throw new Error(`clipper: HTTP ${res.status}`);
+      return res.json();
+    },
+    enabled: CLIPPER_URL !== undefined,
+    refetchInterval: 3000,
+    // The clipper not running just means no clips.
+    retry: false,
+  });
+  return new Map((clips.data ?? []).map((c) => [c.key, c]));
+}
+
+function ClipButton({
+  clip,
+  open,
+  onToggle,
+}: {
+  clip: Clip | undefined;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  if (!clip) return null;
+  if (clip.status === "failed") return null;
+  if (clip.status !== "ready") {
+    return (
+      <span className="clip-pending" title="Clip on its way">
+        {" "}
+        ⏳
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="clip-button"
+      aria-expanded={open}
+      title={`Clip (ready ${clip.readyAfterSecs}s after it was seen)`}
+      onClick={onToggle}
+    >
+      {open ? "■" : "▶"}
+    </button>
+  );
+}
+
 function Stream({ match }: { match: Match }) {
   const [open, setOpen] = useState(false);
   const [link, setLink] = useState(1);
@@ -196,6 +260,8 @@ export function MatchPage() {
   });
   const match = summary.data?.match;
   const now = useNow({ enabled: match?.phase === "live" });
+  const clips = useClips({ matchId: id });
+  const [openClip, setOpenClip] = useState<string | null>(null);
   const stats = useQuery({
     queryKey: ["match-stats", id],
     queryFn: () => fetchMatchStats({ id }),
@@ -296,14 +362,37 @@ export function MatchPage() {
       ) : (
         <table className="incidents">
           <tbody>
-            {incidents.map((incident, i) => (
-              <tr key={i}>
-                <td className="team home">{incident.team === "home" && describe({ incident })}</td>
-                {/* Rugby convention: 02:56 is the 3rd minute. */}
-                <td className="status">{Math.floor(incident.secs / 60) + 1}'</td>
-                <td className="team">{incident.team === "away" && describe({ incident })}</td>
-              </tr>
-            ))}
+            {incidents.map((incident, i) => {
+              const key = clipKey({ incident });
+              const clip = clips.get(key);
+              const open = openClip === key && clip?.url;
+              return (
+                <Fragment key={i}>
+                  <tr>
+                    <td className="team home">
+                      {incident.team === "home" && describe({ incident })}
+                    </td>
+                    {/* Rugby convention: 02:56 is the 3rd minute. */}
+                    <td className="status">
+                      {Math.floor(incident.secs / 60) + 1}'
+                      <ClipButton
+                        clip={clip}
+                        open={Boolean(open)}
+                        onToggle={() => setOpenClip(openClip === key ? null : key)}
+                      />
+                    </td>
+                    <td className="team">{incident.team === "away" && describe({ incident })}</td>
+                  </tr>
+                  {open && (
+                    <tr className="clip-row">
+                      <td colSpan={3}>
+                        <video src={clip.url!} controls autoPlay playsInline />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       )}
