@@ -41,7 +41,13 @@ function points({ incident }: { incident: Incident }) {
 
 // A team's score going up between two polls. `at` is null for points already on the board
 // when watching started.
-type ScoreChange = { team: "home" | "away"; at: number | null; remaining: number };
+type ScoreChange = {
+  team: "home" | "away";
+  at: number | null;
+  remaining: number;
+  // Match clock (secs) of the latest score that claimed it: the one `at` is closest to.
+  latestSecs: number;
+};
 
 // Kind, side and clock second: the scorer's name is left out because it can be filled in
 // after the incident first appears.
@@ -66,21 +72,26 @@ async function fetchSummary({ api, matchId }: { api: string; matchId: string }) 
 // Points on the board before watching started are a change with no time; an incident that
 // claims those happened before recording and is not reported. Cards don't score, so they
 // are timed by their listing.
+//
+// One change can hold several scores (a try and its conversion landing in one poll, a
+// minute apart on the pitch). The change is when the last of them was on the board, so
+// each earlier one is moved back by its match-clock gap to the last (over a minute or two
+// the clock runs close to real time).
 export function createIncidentTracker() {
   const seen = new Set<string>();
   const changes: ScoreChange[] = [];
   const scores = { home: 0, away: 0 };
   let first = true;
 
-  // The time of the score change this incident accounts for: null if it was on the board
-  // before watching started, undefined if no change has room for it (scores corrected
-  // down, or the incident listed before the score moved).
-  function claim({ incident }: { incident: Incident }): number | null | undefined {
+  // The score change this incident accounts for, or undefined if no change has room for
+  // it (scores corrected down, or the incident listed before the score moved).
+  function claim({ incident }: { incident: Incident }): ScoreChange | undefined {
     const pts = points({ incident });
     const change = changes.find((c) => c.team === incident.team && c.remaining >= pts);
     if (!change) return undefined;
     change.remaining -= pts;
-    return change.at;
+    change.latestSecs = Math.max(change.latestSecs, incident.secs);
+    return change;
   }
 
   return function update({ summary, now }: { summary: Summary; now: number }): SeenIncident[] {
@@ -89,27 +100,34 @@ export function createIncidentTracker() {
       if (score > scores[team]) {
         // On the first summary, points the listed incidents don't account for are still
         // pre-recording: it's their listing that lags.
-        changes.push({ team, at: first ? null : now, remaining: score - scores[team] });
+        changes.push({
+          team,
+          at: first ? null : now,
+          remaining: score - scores[team],
+          latestSecs: 0,
+        });
       }
       scores[team] = score;
     }
-    const fresh: SeenIncident[] = [];
+    const claimed: { incident: Incident; key: string; change: ScoreChange | undefined }[] = [];
     for (const incident of summary.incidents) {
       const key = incidentKey({ incident });
       if (seen.has(key)) continue;
       seen.add(key);
-      const scoredAt = points({ incident }) > 0 ? claim({ incident }) : undefined;
-      if (first || scoredAt === null) continue;
-      fresh.push({
-        ...incident,
-        key,
-        firstSeen: scoredAt ?? now,
-        listedAt: now,
-        timedBy: scoredAt === undefined ? "listed" : "score",
-      });
+      const change = points({ incident }) > 0 ? claim({ incident }) : undefined;
+      if (first || change?.at === null) continue;
+      claimed.push({ incident, key, change });
     }
     first = false;
-    return fresh;
+    // Times are set once every incident in this summary has claimed its change, so a try
+    // knows about the conversion that shares it.
+    return claimed.map(({ incident, key, change }) => ({
+      ...incident,
+      key,
+      firstSeen: change?.at ? change.at - (change.latestSecs - incident.secs) * 1000 : now,
+      listedAt: now,
+      timedBy: change ? "score" : "listed",
+    }));
   };
 }
 

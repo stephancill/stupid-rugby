@@ -60,7 +60,8 @@ test("try and conversion inside one poll share the 7-point change", () => {
   assert.deepEqual(
     out.map((x) => [x.kind, x.timedBy, x.firstSeen]),
     [
-      ["try", "score", 10_000],
+      // The change is pinned to the conversion; the try was 60s of match clock earlier.
+      ["try", "score", -50_000],
       ["conversion", "score", 10_000],
     ],
   );
