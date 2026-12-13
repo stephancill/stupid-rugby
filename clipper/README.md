@@ -19,9 +19,12 @@ node src/main.ts --match <world rugby match id> [--source <url|synthetic>]
   `speed`× (half-time skipped), to try the pipeline when nothing is live.
 - `--before 45 --after 15`: seconds of real time kept around the moment an incident is
   first seen. The index sees a score 10–30s after it happens, so most of the play is in
-  `before`.
+  `before`. That is the usual case; when the API lags by minutes, `before` has to absorb
+  it (350/0 on 13 Dec 2026, see Measured).
 - `--latency <secs>`: how far the stream runs behind real life. Calibrate once per source:
   compare the broadcast's on-screen clock with the match clock in the app.
+- `--referer <url>` / `--user-agent <ua>`: sent with every request the recorder makes, for
+  sources behind a hotlink check.
 - `--buffer 1800`: seconds of stream kept on disk. Must cover how late incidents can be listed.
 - `--api https://rugby.stupidtech.net`, `--port 8787`, `--poll 5`, `--exit-after <secs>`.
 
@@ -69,3 +72,22 @@ Replay of England v New Zealand (13 incidents), then live URC and Premiership ma
 - What the timing can't fix: the score itself reaches the API 10–30s after the try is
   grounded, and the clock gap used for try + conversion pairs is match clock, not real
   time. `--before` has to absorb both.
+
+## Measured (13 Dec 2026, real broadcast via rugbybox.me's `-stream-2`, 720p AES-128 HLS)
+
+Union Bordeaux-Bègles v Stormers, recorded from the embed's player:
+
+- The stream itself ran 16–27s behind real time, so `--latency 0` was close enough at the
+  1-minute scale a clip covers.
+- The API was the real lag: the 35:57 try appeared on the broadcast at 15:58:05 UTC and
+  the API reported the score at 16:01:55, about 230s later. With `--before 45` every clip
+  was of the aftermath. `--latency 0 --before 350 --after 0` (120s of play plus the lag,
+  ending when the API reports) cut the right window: 120s, 51 MB, game clock 34:10–36:08.
+- Keyframe slack: the clip starts on the segment's keyframe at or before the window, so
+  the two-minute clip can start a second or two early, which is what you want.
+- Stream access: the manifest URL is per-session and expires in ~10–15 min, so a
+  supervisor has to re-mint it and restart the clipper (240s worked). Link 2 is AES-128
+  HLS and ffmpeg 6.1 records it; link 1 is CENC-encrypted DASH and doesn't decrypt.
+- Reading the scoreboard out of the recording (Windows `Media.Ocr`) to trigger on the
+  score instead of the API was tried and dropped: the graphic moves between halves, and
+  about half the frames gave a usable clock.
