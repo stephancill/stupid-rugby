@@ -155,7 +155,16 @@ startServer({
           .join("");
         return `<h2>${w.title} <small>(${w.phase})</small></h2><ul>${list || "<li>No incidents yet.</li>"}</ul>`;
       });
-      return `<!doctype html><meta http-equiv="refresh" content="10"><title>Clipper</title><body style="font-family:system-ui">${rows.join("")}</body>`;
+      return `<!doctype html><title>Clipper</title><body style="font-family:system-ui">${rows.join(
+        "",
+      )}<p><small>rebuilt every 10s while nothing is playing</small></p><script>
+// The list is built from the clipper's in-memory clips, so reload to show new ones — but
+// not while a clip is playing, which would restart it.
+setInterval(() => {
+  const playing = [...document.querySelectorAll("video")].some((v) => !v.paused);
+  if (!playing) location.reload();
+}, 10000);
+</script></body>`;
     }
     return undefined;
   },
