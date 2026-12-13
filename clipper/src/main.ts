@@ -18,6 +18,8 @@ const { values } = parseArgs({
     latency: { type: "string", default: "0" },
     buffer: { type: "string", default: "1800" },
     poll: { type: "string", default: "5" },
+    referer: { type: "string" },
+    "user-agent": { type: "string" },
     "exit-after": { type: "string" },
   },
 });
@@ -26,7 +28,8 @@ const matchIds = values.match ?? [];
 if (matchIds.length === 0) {
   console.error(
     "usage: node src/main.ts --match <id> [--source <hls url|synthetic>] [--match <id> --source …]\n" +
-      "       [--replay <speed>] [--before 45] [--after 15] [--latency 0] [--buffer 1800] [--port 8787]",
+      "       [--replay <speed>] [--before 45] [--after 15] [--latency 0] [--buffer 1800] [--port 8787]\n" +
+      "       [--referer <url>] [--user-agent <ua>]   # sent with every http request (hotlink checks)",
   );
   process.exit(1);
 }
@@ -71,6 +74,8 @@ for (const [i, matchId] of matchIds.entries()) {
     dir: join(dataDir, "segments", matchId),
     bufferSecs,
     label: matchId.slice(0, 8),
+    referer: values.referer,
+    userAgent: values["user-agent"],
   });
   stops.push(recorder.stop);
   const clipper = createClipper({

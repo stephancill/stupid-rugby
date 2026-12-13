@@ -42,11 +42,17 @@ export function startRecorder({
   dir,
   bufferSecs,
   label,
+  referer,
+  userAgent,
 }: {
   source: string;
   dir: string;
   bufferSecs: number;
   label: string;
+  // Sent with every http request the recorder makes. Sources behind a hotlink check
+  // (e.g. an embed player's CDN) need the player page as Referer.
+  referer?: string;
+  userAgent?: string;
 }) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -75,7 +81,11 @@ export function startRecorder({
       args: [
         // Live HLS: retry dropped connections instead of ending the recording.
         ...(source.startsWith("http")
-          ? ["-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5"]
+          ? [
+              "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
+              ...(userAgent ? ["-user_agent", userAgent] : []),
+              ...(referer ? ["-headers", `Referer: ${referer}\r\n`] : []),
+            ]
           : []),
         ...["-i", source],
         ...["-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy"],
