@@ -16,6 +16,8 @@ import { useNow } from "./now.ts";
 const LIVE_REFETCH_MS = 10_000;
 const PRE_MATCH_REFETCH_MS = 60_000;
 const PRE_MATCH_WINDOW_MS = 2 * 60 * 60 * 1000;
+// Streams usually start before kickoff, so offer them this early.
+const STREAM_LEAD_MS = 15 * 60 * 1000;
 
 // While live, poll at the proxy's cache lifetime; before kickoff, slowly (line-ups land
 // about an hour before).
@@ -195,7 +197,7 @@ export function MatchPage() {
     refetchInterval: ({ state }) => refetchFor({ match: state.data?.match }),
   });
   const match = summary.data?.match;
-  const now = useNow({ enabled: match?.phase === "live" });
+  const now = useNow({ enabled: match?.phase === "live" || match?.phase === "scheduled" });
   const stats = useQuery({
     queryKey: ["match-stats", id],
     queryFn: () => fetchMatchStats({ id }),
@@ -288,7 +290,9 @@ export function MatchPage() {
         <PushHint />
       </p>
 
-      {match.phase === "live" && <Stream match={match} />}
+      {(match.phase === "live" ||
+        (match.phase === "scheduled" &&
+          match.kickoff.getTime() - now.getTime() < STREAM_LEAD_MS)) && <Stream match={match} />}
 
       <h2>Scoring and cards</h2>
       {incidents.length === 0 ? (
