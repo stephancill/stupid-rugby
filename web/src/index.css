@@ -286,7 +286,7 @@ table.standings td:first-child {
   white-space: nowrap;
 }
 
-/* Live stream embed (embedsports.me, rugbybox.me's player host). */
+/* Live stream embed (sportsframe.me, rugbybox.me's player host). */
 .stream {
   margin: 1rem 0;
 }

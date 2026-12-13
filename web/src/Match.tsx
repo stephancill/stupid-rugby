@@ -127,7 +127,7 @@ function Lineup({ name, players }: { name: string; players: LineupPlayer[] }) {
   );
 }
 
-// rugbybox.me's streams are served by embedsports.me at /rugby/<home>-vs-<away>-stream-<n>,
+// rugbybox.me's streams are served by sportsframe.me at /rugby/<home>-vs-<away>-stream-<n>,
 // with team names slugified from the same World Rugby naming our matches use.
 // Matches they haven't set up show their own "Starting Soon" placeholder.
 function streamUrl({ match, link }: { match: Match; link: number }) {
@@ -140,7 +140,7 @@ function streamUrl({ match, link }: { match: Match; link: number }) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
-  return `https://embedsports.me/rugby/${slug(match.home.name)}-vs-${slug(match.away.name)}-stream-${link}`;
+  return `https://sportsframe.me/rugby/${slug(match.home.name)}-vs-${slug(match.away.name)}-stream-${link}`;
 }
 
 function Stream({ match }: { match: Match }) {
@@ -176,7 +176,7 @@ function Stream({ match }: { match: Match }) {
             />
           </div>
           <p className="source">
-            Free stream embedded from <a href="https://embedsports.me">embedsports.me</a> —
+            Free stream embedded from <a href="https://sportsframe.me">sportsframe.me</a> —
             availability varies. More links on{" "}
             <a href="https://rugbybox.me/rugby-union-streams">rugbybox.me</a>.
           </p>
