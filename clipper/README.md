@@ -30,6 +30,22 @@ node src/main.ts --match <world rugby match id> [--source <url|synthetic>]
 Then, for the match page, put `VITE_CLIPPER_URL=http://localhost:8787` in
 `web/.env.local` and run the app (`cd web && bun dev`).
 
+## Recording a live broadcast (`run-live.ps1`)
+
+A source from rugbybox.me's embed needs a per-session playlist URL and a Referer, and the
+session dies every ~10–15 min, so run the supervisor rather than `node src/main.ts`:
+
+```sh
+powershell -File run-live.ps1 -MatchId <id> [-Before 120] [-After 0] [-Stream 2] [-Until <ISO>]
+```
+
+It derives the embed slug from the match's team names (the app's own rule, so "Union
+Bordeaux-Begles" becomes `bordeaux-begles`), mints the playlist, starts the clipper with
+the given window, refreshes the session every 240s, and re-mints and restarts if a refresh
+or the recorder fails. It stops at `-Until` (default: kickoff + 3h). `-MintOnly` prints a
+single playlist URL instead of starting anything, and `-Slug` overrides the derived embed
+path (with or without the `-stream-<n>` suffix). Logs: `live-<match>.log`.
+
 Endpoints: `/` (a bare clip viewer), `/status` (recorder and buffer state, disk use),
 `/matches/:id/clips` (what the match page reads), `/clips/:match/:file.mp4`.
 
