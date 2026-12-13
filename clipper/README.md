@@ -18,9 +18,8 @@ node src/main.ts --match <world rugby match id> [--source <url|synthetic>]
 - `--replay <speed>`: instead of watching live, replay a finished match's incidents at
   `speed`× (half-time skipped), to try the pipeline when nothing is live.
 - `--before 45 --after 15`: seconds of real time kept around the moment an incident is
-  first seen. The index sees a score 10–30s after it happens, so most of the play is in
-  `before`. That is the usual case; when the API lags by minutes, `before` has to absorb
-  it (350/0 on 13 Dec 2026, see Measured).
+  first seen. Defaults suit a generic highlight; for a 2-minute build-up run
+  `--before 120 --after 0` (see Measured for why lag isn't added to it).
 - `--latency <secs>`: how far the stream runs behind real life. Calibrate once per source:
   compare the broadcast's on-screen clock with the match clock in the app.
 - `--referer <url>` / `--user-agent <ua>`: sent with every request the recorder makes, for
@@ -79,10 +78,12 @@ Union Bordeaux-Bègles v Stormers, recorded from the embed's player:
 
 - The stream itself ran 16–27s behind real time, so `--latency 0` was close enough at the
   1-minute scale a clip covers.
-- The API was the real lag: the 35:57 try appeared on the broadcast at 15:58:05 UTC and
-  the API reported the score at 16:01:55, about 230s later. With `--before 45` every clip
-  was of the aftermath. `--latency 0 --before 350 --after 0` (120s of play plus the lag,
-  ending when the API reports) cut the right window: 120s, 51 MB, game clock 34:10–36:08.
+- The API's lag is the timing question, and it is not constant: on this match the 35:57
+  try was reported at 16:01:55, about 230s after it aired (15:58:05 on the broadcast),
+  while the 47:20 try at 16:32 came through in a single 5s poll. Clips are therefore a
+  flat 2 minutes before the report (`--before 120 --after 0`) and the window is not
+  widened for lag: it absorbs the usual few seconds, and a report minutes late can't be
+  compensated for at all, because the clip can only end at the report.
 - Keyframe slack: the clip starts on the segment's keyframe at or before the window, so
   the two-minute clip can start a second or two early, which is what you want.
 - Stream access: the manifest URL is per-session and expires in ~10–15 min, so a

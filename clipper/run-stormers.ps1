@@ -4,10 +4,11 @@
 # Re-mints and restarts the clipper if a refresh or the recorder fails.
 # Log: .\stormers-run.log.
 
-# The API reported the 35:57 try 230s after it appeared on screen, so clips reach back
-# 350s (120s of play + that lag) and stop at the moment the API reports the score.
+# A flat 2-minute look-back from the moment the API reports the score, and nothing after
+# it: the window is wide enough to absorb the API's usual few seconds of lag, and a report
+# that is minutes late can't be compensated for anyway (a clip can only end at the report).
 $Latency = 0
-$Before = 350
+$Before = 120
 $After = 0
 $MatchId = "447f0532-c715-4f31-94ec-87b14b69618f"
 $EndAfter = [DateTimeOffset]::Parse("2026-12-13T17:45:00Z")
