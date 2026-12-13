@@ -33,6 +33,11 @@ Then, for the match page, put `VITE_CLIPPER_URL=http://localhost:8787` in
 Endpoints: `/` (a bare clip viewer), `/status` (recorder and buffer state, disk use),
 `/matches/:id/clips` (what the match page reads), `/clips/:match/:file.mp4`.
 
+`npm run view` (port 8788) serves a second viewer that reads `data/clips` from disk, so it
+also lists clips cut before a restart and manual re-cuts, and it never reloads itself. The
+page at `/` rebuilds from the running process's in-memory list (reloading only when
+nothing is playing), so a restart empties it and the MP4s stay on disk.
+
 ## How it works
 
 - **Recorder** (`src/recorder.ts`): ffmpeg stream-copies the source into 2s MPEG-TS
